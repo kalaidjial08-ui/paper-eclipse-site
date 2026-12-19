@@ -1,0 +1,53 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - PaperEclipseSite.zip
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip the site
+        run: |
+          set -e
+          test -f PaperEclipseSite.zip
+          rm -rf _site _out
+          mkdir _site
+          unzip -q PaperEclipseSite.zip -d _site
+          rm -rf _site/__MACOSX
+          if [ ! -f _site/index.html ]; then
+            d=$(dirname "$(find _site -name index.html | head -n 1)")
+            mv "$d" _out
+            rm -rf _site
+            mv _out _site
+          fi
+          test -f _site/index.html
+          ls _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
